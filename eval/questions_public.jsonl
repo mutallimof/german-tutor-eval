@@ -38,3 +38,18 @@
 {"id": "a2-028", "level": "A2", "type": "cloze", "question": "Der Zug ist nicht so schnell ___ das Flugzeug.", "options": [], "answer": "wie", "topic": "Komparativ", "source_page": null}
 {"id": "a2-029", "level": "A2", "type": "cloze", "question": "Berlin ist größer ___ Würzburg.", "options": [], "answer": "als", "topic": "Komparativ", "source_page": null}
 {"id": "a2-030", "level": "A2", "type": "error", "question": "Er läuft schneller wie ich.", "options": [], "answer": "Er läuft schneller als ich.", "topic": "Komparativ", "source_page": null}
+{"id": "b1-011", "level": "B1", "type": "mc", "question": "Die Pizza ___ im Steinofen gebacken.", "options": ["wird", "wirst", "werden", "wurden"], "answer": "wird", "topic": "Passiv", "source_page": null}
+{"id": "b1-012", "level": "B1", "type": "mc", "question": "Das Fenster ist gestern repariert ___.", "options": ["worden", "geworden", "werden", "wurde"], "answer": "worden", "topic": "Passiv", "source_page": null}
+{"id": "b1-013", "level": "B1", "type": "cloze", "question": "Der Kuchen wird von meiner Oma ___. (backen)", "options": [], "answer": "gebacken", "topic": "Passiv", "source_page": null}
+{"id": "b1-014", "level": "B1", "type": "cloze", "question": "Der Vertrag wird vom Chef ___. (unterschreiben)", "options": [], "answer": "unterschrieben", "topic": "Passiv", "source_page": null}
+{"id": "b1-015", "level": "B1", "type": "error", "question": "Die Hausaufgaben werden von den Kinder gemacht.", "options": [], "answer": "Die Hausaufgaben werden von den Kindern gemacht.", "topic": "Passiv", "source_page": null}
+{"id": "b1-016", "level": "B1", "type": "mc", "question": "Das Mädchen, ___ ich geholfen habe, heißt Lena.", "options": ["das", "dem", "den", "deren"], "answer": "dem", "topic": "Relativsatz", "source_page": null}
+{"id": "b1-017", "level": "B1", "type": "mc", "question": "Die Frau, ___ Auto vor dem Haus steht, ist meine Chefin.", "options": ["die", "der", "deren", "dessen"], "answer": "deren", "topic": "Relativsatz", "source_page": null}
+{"id": "b1-018", "level": "B1", "type": "cloze", "question": "Der Film, ___ wir gestern gesehen haben, war spannend.", "options": [], "answer": "den", "topic": "Relativsatz", "source_page": null}
+{"id": "b1-019", "level": "B1", "type": "cloze", "question": "Das Restaurant, in ___ ich arbeite, ist sehr alt.", "options": [], "answer": "dem", "topic": "Relativsatz", "source_page": null}
+{"id": "b1-020", "level": "B1", "type": "error", "question": "Das ist der Mann, den ich habe gestern gesehen.", "options": [], "answer": "Das ist der Mann, den ich gestern gesehen habe.", "topic": "Relativsatz", "source_page": null}
+{"id": "b1-021", "level": "B1", "type": "mc", "question": "Wenn ich reich ___, würde ich ein Haus kaufen.", "options": ["bin", "war", "wäre", "würde"], "answer": "wäre", "topic": "Konjunktiv II", "source_page": null}
+{"id": "b1-022", "level": "B1", "type": "mc", "question": "Ich ___ gern mehr Urlaub.", "options": ["habe", "hätte", "hatte", "würde"], "answer": "hätte", "topic": "Konjunktiv II", "source_page": null}
+{"id": "b1-023", "level": "B1", "type": "cloze", "question": "___ du mir bitte kurz helfen? (können, höfliche Bitte)", "options": [], "answer": "Könntest", "topic": "Konjunktiv II", "source_page": null}
+{"id": "b1-024", "level": "B1", "type": "cloze", "question": "Wenn wir mehr Zeit ___, würden wir länger bleiben. (haben)", "options": [], "answer": "hätten", "topic": "Konjunktiv II", "source_page": null}
+{"id": "b1-025", "level": "B1", "type": "error", "question": "Wenn ich du war, würde ich das nicht machen.", "options": [], "answer": "Wenn ich du wäre, würde ich das nicht machen.", "topic": "Konjunktiv II", "source_page": null}
