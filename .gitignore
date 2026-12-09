@@ -8,3 +8,6 @@ chroma_db/
 *.mp4
 *.wav
 .env
+index/
+logs/
+data/private_eval/
