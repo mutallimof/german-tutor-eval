@@ -11,3 +11,4 @@ chroma_db/
 index/
 logs/
 data/private_eval/
+data/learner/
