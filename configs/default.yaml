@@ -5,5 +5,5 @@ min_chars: 80         # drop tiny or garbage chunks
 top_k: 5              # chunks returned per question
 embed_model: bge-m3
 chat_models: [gemma3:4b, qwen3:4b]
-temperature: 0.2
+temperature: 0         # 0 = same answer every time (reproducible)
 seed: 42
