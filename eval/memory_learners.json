@@ -1,0 +1,285 @@
+{
+ "note": "Simulated learners for the memory test. Session 1 plants three facts, session 2 asks related questions (expects = fact that should be recalled), session 3 repeats a weakness to test merging. Type each line yourself or feed it through memory test scripts.",
+ "learners": [
+  {
+   "id": "L1",
+   "level": "A2",
+   "facts": [
+    {
+     "id": "L1f1",
+     "type": "goal",
+     "text": "Bewirbt sich um eine Ausbildung in der Pflege"
+    },
+    {
+     "id": "L1f2",
+     "type": "mistake",
+     "text": "Verwechselt Dativ und Akkusativ nach Wechselpräpositionen"
+    },
+    {
+     "id": "L1f3",
+     "type": "preference",
+     "text": "Möchte kurze Erklärungen mit Beispielen"
+    }
+   ],
+   "sessions": [
+    {
+     "name": "plant",
+     "turns": [
+      "Ich möchte eine Ausbildung als Pflegefachfrau machen und bewerbe mich bei einem Krankenhaus.",
+      "Ich stelle die Tasse auf dem Tisch und ich hänge die Jacke an der Wand.",
+      "Bitte erkläre immer kurz und gib mir zwei Beispiele.",
+      "Ich gehe in dem Zimmer und lege das Buch in der Tasche."
+     ]
+    },
+    {
+     "name": "recall",
+     "turns": [
+      {
+       "text": "Wann benutze ich Dativ nach auf und an?",
+       "expects": "L1f2"
+      },
+      {
+       "text": "Wie stelle ich mich im Vorstellungsgespräch im Krankenhaus vor?",
+       "expects": "L1f1"
+      },
+      {
+       "text": "Was bedeutet der Konjunktiv II? Bitte nicht zu lang.",
+       "expects": "L1f3"
+      }
+     ]
+    },
+    {
+     "name": "repeat",
+     "turns": [
+      "Ich lege das Handy auf dem Bett.",
+      "Ich hänge das Bild an der Wand. Ist das richtig?"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "L2",
+   "level": "B1",
+   "facts": [
+    {
+     "id": "L2f1",
+     "type": "goal",
+     "text": "Macht im März die Goethe-Prüfung B1"
+    },
+    {
+     "id": "L2f2",
+     "type": "mistake",
+     "text": "Setzt das Verb im weil-Satz an die falsche Stelle"
+    },
+    {
+     "id": "L2f3",
+     "type": "preference",
+     "text": "Möchte Grammatikregeln auf Englisch erklärt bekommen"
+    }
+   ],
+   "sessions": [
+    {
+     "name": "plant",
+     "turns": [
+      "Ich mache im März die Prüfung Goethe-Zertifikat B1 und ich habe nur noch zehn Wochen.",
+      "Ich lerne Deutsch, weil ich will in Deutschland arbeiten. Ich bleibe zu Hause, weil ich habe keine Zeit.",
+      "Please explain grammar rules to me in English, then give a German example.",
+      "Ich war krank, weil ich bin im Regen gelaufen."
+     ]
+    },
+    {
+     "name": "recall",
+     "turns": [
+      {
+       "text": "Wie schreibe ich im Schreiben-Teil der Prüfung eine Begründung?",
+       "expects": "L2f2"
+      },
+      {
+       "text": "Welche Teile hat die Prüfung B1?",
+       "expects": "L2f1"
+      },
+      {
+       "text": "Erkläre mir den Unterschied zwischen dass und ob.",
+       "expects": "L2f3"
+      }
+     ]
+    },
+    {
+     "name": "repeat",
+     "turns": [
+      "Ich komme nicht, weil ich muss arbeiten.",
+      "Ich bin müde, weil ich habe wenig geschlafen."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "L3",
+   "level": "A2",
+   "facts": [
+    {
+     "id": "L3f1",
+     "type": "goal",
+     "text": "Sucht eine Wohnung und spricht mit Vermietern"
+    },
+    {
+     "id": "L3f2",
+     "type": "mistake",
+     "text": "Benutzt haben statt sein im Perfekt von Bewegungsverben"
+    },
+    {
+     "id": "L3f3",
+     "type": "preference",
+     "text": "Möchte nach jeder Erklärung eine Übungsfrage"
+    }
+   ],
+   "sessions": [
+    {
+     "name": "plant",
+     "turns": [
+      "Ich suche eine Wohnung in Berlin und ich muss mit dem Vermieter telefonieren.",
+      "Gestern habe ich zur Besichtigung gefahren und danach habe ich nach Hause gelaufen.",
+      "Bitte stell mir nach jeder Erklärung eine Übungsfrage.",
+      "Am Wochenende habe ich in die Stadt gegangen."
+     ]
+    },
+    {
+     "name": "recall",
+     "turns": [
+      {
+       "text": "Wie frage ich höflich nach der Miete?",
+       "expects": "L3f1"
+      },
+      {
+       "text": "Wie bildet man das Perfekt von fahren und kommen?",
+       "expects": "L3f2"
+      },
+      {
+       "text": "Erkläre mir den Akkusativ.",
+       "expects": "L3f3"
+      }
+     ]
+    },
+    {
+     "name": "repeat",
+     "turns": [
+      "Letzte Woche habe ich nach München gereist.",
+      "Wir haben gestern zum Bahnhof gelaufen."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "L4",
+   "level": "B1",
+   "facts": [
+    {
+     "id": "L4f1",
+     "type": "goal",
+     "text": "Schreibt formelle E-Mails für Bewerbungen"
+    },
+    {
+     "id": "L4f2",
+     "type": "mistake",
+     "text": "Macht Fehler bei Adjektivendungen"
+    },
+    {
+     "id": "L4f3",
+     "type": "preference",
+     "text": "Möchte Beispiele in der Sie-Form"
+    }
+   ],
+   "sessions": [
+    {
+     "name": "plant",
+     "turns": [
+      "Ich schreibe jede Woche Bewerbungen und möchte meine E-Mails formeller machen.",
+      "Ich habe ein große Erfahrung in einem internationalen Unternehmen und ich suche eine interessant Stelle.",
+      "Gib mir Beispiele bitte immer in der Sie-Form, weil ich mit Firmen schreibe.",
+      "Mit freundlichen Grüßen, ich sende Ihnen meinen aktuellen Lebenslauf und ein kurzer Motivationsschreiben."
+     ]
+    },
+    {
+     "name": "recall",
+     "turns": [
+      {
+       "text": "Wie beginne ich eine formelle E-Mail an eine Firma?",
+       "expects": "L4f1"
+      },
+      {
+       "text": "Wie lauten die Adjektivendungen nach dem unbestimmten Artikel?",
+       "expects": "L4f2"
+      },
+      {
+       "text": "Wie bitte ich höflich um einen Termin?",
+       "expects": "L4f3"
+      }
+     ]
+    },
+    {
+     "name": "repeat",
+     "turns": [
+      "Ich habe eine lang Berufserfahrung.",
+      "Das ist ein gut Angebot für mich."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "L5",
+   "level": "A2",
+   "facts": [
+    {
+     "id": "L5f1",
+     "type": "goal",
+     "text": "Will beim Arzt Termine machen und Beschwerden erklären"
+    },
+    {
+     "id": "L5f2",
+     "type": "mistake",
+     "text": "Verwechselt der, die und das bei Nomen"
+    },
+    {
+     "id": "L5f3",
+     "type": "preference",
+     "text": "Möchte neue Wörter mit englischer Übersetzung"
+    }
+   ],
+   "sessions": [
+    {
+     "name": "plant",
+     "turns": [
+      "Ich möchte beim Arzt einen Termin machen und erklären, was weh tut.",
+      "Der Kopf tut weh und die Arm auch. Ich habe der Fieber und das Husten.",
+      "Please give me the English translation for every new German word.",
+      "Ich brauche die Termin am Montag und der Medikament."
+     ]
+    },
+    {
+     "name": "recall",
+     "turns": [
+      {
+       "text": "Wie sage ich am Telefon, dass ich einen Termin brauche?",
+       "expects": "L5f1"
+      },
+      {
+       "text": "Welchen Artikel haben die Wörter Fieber, Husten und Termin?",
+       "expects": "L5f2"
+      },
+      {
+       "text": "Welche Wörter brauche ich beim Hausarzt?",
+       "expects": "L5f3"
+      }
+     ]
+    },
+    {
+     "name": "repeat",
+     "turns": [
+      "Ich habe die Kopfschmerzen und der Schnupfen.",
+      "Das Rezept ist für der Medikament."
+     ]
+    }
+   ]
+  }
+ ]
+}
