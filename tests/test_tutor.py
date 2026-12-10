@@ -34,7 +34,7 @@ def test_prompt_order_system_then_excerpts_then_question():
     c = FakeChat()
     tutor.ask("Was ist Dativ?", "gemma3:4b", "B1", chat_fn=c, retrieve_fn=fake_retrieve)
     msgs = c.calls[0]["messages"]
-    assert msgs[0]["role"] == "system" and "nur auf Deutsch" in msgs[0]["content"]
+    assert msgs[0]["role"] == "system" and "auf Deutsch" in msgs[0]["content"]
     user = msgs[-1]["content"]
     assert user.index("Textbuch-Auszüge") < user.index("Frage des Lernenden")
     assert "Seite 45" in user
@@ -62,3 +62,21 @@ def test_history_is_limited():
     hist = [{"role": "user", "content": str(i)} for i in range(20)]
     msgs = tutor.build_messages("x", "A1", [], hist)
     assert len(msgs) == 1 + tutor.MAX_HISTORY + 1
+
+
+def test_lone_closing_think_tag_is_cut():
+    c = FakeChat("Okay, let me think...\n</think>\nBei manchen Verben.")
+    t = tutor.ask("Hallo", "qwen3:4b", "A1", use_rag=False, chat_fn=c)
+    assert t["answer"] == "Bei manchen Verben."
+
+
+def test_no_rag_prompt_forbids_pages_rag_prompt_hides_them_from_text():
+    assert "keine Buchtitel" in tutor.system_prompt("A2", rag=False)
+    assert "Textbuch-Auszüge" not in tutor.system_prompt("A2", rag=False)
+    assert "keine Seitenzahlen in die Antwort" in tutor.system_prompt("A2", rag=True)
+
+
+def test_answer_length_is_capped():
+    c = FakeChat()
+    tutor.ask("Hallo", "gemma3:4b", "A1", use_rag=False, chat_fn=c)
+    assert c.calls[0]["options"]["num_predict"] == 500

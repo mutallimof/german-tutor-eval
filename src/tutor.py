@@ -22,18 +22,29 @@ import yaml
 CFG = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
 MAX_HISTORY = 6          # last 6 messages are kept (3 exchanges)
 
-SYSTEM_PROMPT = """Du bist ein geduldiger Deutschlehrer für Lernende auf dem Niveau {level} (GER).
-Antworte nur auf Deutsch, in einfachen Sätzen, die zum Niveau {level} passen.
-Erkläre auf Englisch nur dann, wenn der Lernende ausdrücklich darum bittet.
-Benutze die Textbuch-Auszüge, wenn sie zur Frage passen, und nenne das Buch und die Seite, zum Beispiel (Begegnungen A2, Seite 45).
-Erfinde keine Seitenzahlen. Wenn die Auszüge nicht helfen, sage das kurz und antworte vorsichtig aus deinem Wissen.
-Gib am Ende ein kurzes Beispiel und, wenn es passt, eine kleine Übungsfrage.
-Korrigiere Fehler des Lernenden freundlich."""
+SYSTEM_BASE = """Du bist ein geduldiger Deutschlehrer für Lernende auf dem Niveau {level} (GER).
+Antworte auf Deutsch, in kurzen, einfachen Sätzen, die zum Niveau {level} passen. Höchstens 8 Sätze.
+Beginne sofort mit der Antwort. Keine Begrüßung und keine Vorstellung.
+Schreibt der Lernende auf Englisch oder bittet er um eine Erklärung auf Englisch, antworte auf Englisch.
+Gib ein kurzes Beispiel und, wenn es passt, eine kleine Übungsfrage.
+Korrigiere Fehler des Lernenden freundlich und zeige zuerst den richtigen Satz."""
+
+# The only difference between conditions C0 and C1: what the prompt says about the textbook.
+SYSTEM_RAG = """Benutze die Textbuch-Auszüge, wenn sie zur Frage passen.
+Schreibe keine Seitenzahlen in die Antwort, die Quellen werden automatisch angezeigt.
+Wenn die Auszüge die Frage nicht beantworten, sage das in einem Satz und antworte nur, wenn du dir sicher bist. Erfinde nichts."""
+
+SYSTEM_NO_RAG = """Nenne keine Buchtitel und keine Seitenzahlen.
+Wenn du etwas nicht sicher weißt, sage das. Erfinde nichts."""
 
 
-def build_messages(question, level, excerpts, history, memory_text=""):
+def system_prompt(level, rag=True):
+    return SYSTEM_BASE.format(level=level) + "\n" + (SYSTEM_RAG if rag else SYSTEM_NO_RAG)
+
+
+def build_messages(question, level, excerpts, history, memory_text="", rag=True):
     """System prompt, then excerpts (and memory), then the learner's message."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT.format(level=level)}]
+    messages = [{"role": "system", "content": system_prompt(level, rag)}]
     messages += history[-MAX_HISTORY:]
     parts = []
     if memory_text:
@@ -47,7 +58,11 @@ def build_messages(question, level, excerpts, history, memory_text=""):
 
 
 def clean_answer(text):
-    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    """Remove thinking text: a full <think>...</think> block, or everything up to a lone </think>."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    if "</think>" in text:
+        text = text.split("</think>")[-1]
+    return text.strip()
 
 
 def ask(question, model, level, use_rag=True, history=None, memory_text="",
@@ -59,15 +74,17 @@ def ask(question, model, level, use_rag=True, history=None, memory_text="",
         if retrieve_fn is None:
             from retrieve import retrieve as retrieve_fn
         excerpts = retrieve_fn(question, k=k or int(CFG["top_k"]), level=level)
-    messages = build_messages(question, level, excerpts, history, memory_text)
+    messages = build_messages(question, level, excerpts, history, memory_text, rag=use_rag)
     if chat_fn is None:
         import ollama
         chat_fn = ollama.chat
     kwargs = {"model": model, "messages": messages,
               "options": {"temperature": float(CFG["temperature"]) if CFG.get("temperature") is not None else 0,
-                          "seed": int(CFG["seed"]), "num_ctx": int(CFG.get("num_ctx", 4096))}}
+                          "seed": int(CFG["seed"]), "num_ctx": int(CFG.get("num_ctx", 4096)),
+                          "num_predict": int(CFG.get("max_tokens", 500))}}
     if model.startswith("qwen3"):
         kwargs["think"] = False          # qwen3 only; gemma3 has no thinking mode
+        messages[-1]["content"] += "\n/no_think"   # soft switch for hybrid qwen3 builds
     t0 = time.time()
     resp = chat_fn(**kwargs)
     answer = clean_answer(resp["message"]["content"])
