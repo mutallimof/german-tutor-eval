@@ -28,11 +28,54 @@ MIN_CHARS = 80
 
 LABEL = re.compile(r"^\s*([A-D](?:\d{1,2}|\dO))\b(?!\s*[.,:]\d)")   # A2O is OCR for A20
 HEADER = re.compile(r"(Kapitel( \d+)?|Teil [A-D] \| .+|Begegnungen A\d\+?|\d{1,3})")
+PICTURE_KEEP = 330   # picture text up to this length is kept (often a short caption or proverb)
 PICTURE = re.compile(r"<!-- Start of picture text -->.*?<!-- End of picture text -->", re.S)
 CHAPTER = re.compile(r"Kapitel\W{0,12}?(\d{1,2})\b")
 INSTR = re.compile(r"^(Ergänzen|Ordnen|Schreiben|Hören|Lesen|Bilden|Kreuzen|Beantworten|"
                    r"Sprechen|Spielen|Verbinden|Setzen|Formen|Antworten|Suchen|Wählen|Markieren|"
                    r"Sammeln|Berichten|Notieren|Vergleichen|Üben|Ergänze|Finden|Kombinieren)\b")
+
+
+def rebuild_table(page, bbox, gap=7.0, ytol=3.0):
+    """Rows of a table from the PDF's own word positions (the Markdown table splits words)."""
+    import pymupdf
+    words = page.get_text("words", clip=pymupdf.Rect(*bbox))
+    words.sort(key=lambda w: ((w[1] + w[3]) / 2, w[0]))
+    rows, cur, cy = [], [], None
+    for w in words:
+        y = (w[1] + w[3]) / 2
+        if cy is None or abs(y - cy) <= ytol:
+            cur.append(w)
+            cy = y if cy is None else (cy + y) / 2
+        else:
+            rows.append(cur)
+            cur, cy = [w], y
+    if cur:
+        rows.append(cur)
+    lines = []
+    for row in rows:
+        row.sort(key=lambda w: w[0])
+        out, last = row[0][4], row[0][2]
+        for w in row[1:]:
+            out += (" | " if w[0] - last > gap else " ") + w[4]
+            last = w[2]
+        lines.append(out)
+    return "\n".join(lines)
+
+
+def clean_page(r, page):
+    """Markdown of one page with headers/footers dropped and tables rebuilt from word positions."""
+    text = r["text"]
+    edits = []
+    for b in r.get("page_boxes") or []:
+        a, z = b["pos"]
+        if b["class"] in ("page-header", "page-footer"):
+            edits.append((a, z, ""))
+        elif b["class"] == "table":
+            edits.append((a, z, "\n\n" + rebuild_table(page, b["bbox"]) + "\n\n"))
+    for a, z, new in sorted(edits, reverse=True):
+        text = text[:a] + new + text[z:]
+    return text
 
 
 def strip_markup(line):
@@ -56,7 +99,8 @@ def table_line(line):
 def page_to_units(md):
     """Markdown of one page -> list of dicts {text, heading, label, table}."""
     units, cur = [], None
-    md = PICTURE.sub("", md)           # text read out of maps and photos is noise
+    md = PICTURE.sub(lambda m: m.group(0)[len("<!-- Start of picture text -->"):-len("<!-- End of picture text -->")]
+                     if len(m.group(0)) < PICTURE_KEEP else "", md)   # long picture text = map noise
     md = re.sub(r"<!--.*?-->", "", md, flags=re.S)
 
     def flush():
@@ -178,7 +222,8 @@ def main():
 
     pdf = Path(a.pdf)
     import pymupdf
-    n_pages = len(pymupdf.open(str(pdf)))
+    doc = pymupdf.open(str(pdf))
+    n_pages = len(doc)
     last = a.last or n_pages
     skip = solution_pages(pdf.stem)
     pages = [p for p in range(a.first, last + 1) if p not in skip]
@@ -195,7 +240,7 @@ def main():
             m = CHAPTER.search(r["text"])
             if m:
                 chapter = m.group(1)
-            for n, ch in enumerate(units_to_chunks(page_to_units(r["text"]))):
+            for n, ch in enumerate(units_to_chunks(page_to_units(clean_page(r, doc[p - 1])))):
                 if len(ch["text"]) < MIN_CHARS or letter_ratio(ch["text"]) < 0.5:
                     dropped += 1
                     continue
