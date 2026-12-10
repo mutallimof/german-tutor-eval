@@ -13,6 +13,7 @@ import argparse
 
 import yaml
 
+from bm25 import BM25, fuse
 from embed_index import COLLECTION, INDEX_DIR, embed, get_collection
 
 CFG = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
@@ -23,11 +24,38 @@ def levels_up_to(level):
     return ORDER[: ORDER.index(level.upper()) + 1] + ["ALL"]
 
 
-def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed):
+_BM25 = {}
+
+
+def _keyword_index(col, path, where):
+    """BM25 over the chunks that pass the level filter; built once per index and level."""
+    key = (path, col.count(), str(where))
+    if key not in _BM25:
+        got = col.get(where=where, include=["documents", "metadatas"])
+        _BM25[key] = (got["ids"], got["documents"], got["metadatas"], BM25(got["documents"]))
+    return _BM25[key]
+
+
+def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=None):
+    """mode "hybrid" (default) fuses embedding hits with BM25 keyword hits; "dense" uses embeddings only."""
     k = k or int(CFG["top_k"])
+    mode = mode or CFG.get("retrieval", "hybrid")
     col = get_collection(path)
     where = {"level": {"$in": levels_up_to(level)}} if level else None
-    res = col.query(query_embeddings=embed_fn([query]), n_results=k, where=where)
+    vec = embed_fn([query])
+    if mode == "hybrid":
+        ids, docs, metas, bm = _keyword_index(col, path, where)
+        dense = col.query(query_embeddings=vec, n_results=30, where=where)
+        sparse = [ids[i] for i in bm.top(query, 30)]
+        pos = {cid: i for i, cid in enumerate(ids)}
+        hits = []
+        for cid, sc in fuse(dense["ids"][0], sparse)[:k]:
+            i = pos[cid]
+            m = metas[i]
+            hits.append({"text": docs[i], "book": m["book"], "level": m["level"], "kind": m["kind"],
+                         "page": m["page"], "score": round(sc, 4)})   # fused rank score, not a similarity
+        return hits
+    res = col.query(query_embeddings=vec, n_results=k, where=where)
     hits = []
     for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
         hits.append({"text": doc, "book": meta["book"], "level": meta["level"],

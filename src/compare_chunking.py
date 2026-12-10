@@ -10,13 +10,11 @@ A keyword pass is only a rough signal: read the printed snippets and judge by ey
 """
 import argparse
 import json
-import math
-import re
-from collections import Counter
 from pathlib import Path
 
 import chromadb
 
+from bm25 import BM25
 from embed_index import embed
 from retrieve import INDEX_DIR
 
@@ -72,41 +70,6 @@ def embed_new(rebuild=False):
 def query(col, vec, where=None, k=5):
     res = col.query(query_embeddings=vec, n_results=k, where=where)
     return list(zip(res["documents"][0], res["metadatas"][0]))
-
-
-STOP = set("wie was wer wo wann und oder man ist sind die der das ein eine mit im in den dem es zu auf für von bei nach als wird werden".split())
-
-
-def stems(text):
-    out = []
-    for w in re.findall(r"[a-zäöüß]+", text.lower()):
-        if w in STOP or len(w) < 3:
-            continue
-        out.append(w[:5])
-    return out
-
-
-class BM25:
-    def __init__(self, docs, k1=1.5, b=0.75):
-        self.tf = [Counter(stems(d)) for d in docs]
-        self.len = [sum(t.values()) for t in self.tf]
-        self.avg = sum(self.len) / len(docs)
-        df = Counter(w for t in self.tf for w in t)
-        n = len(docs)
-        self.idf = {w: math.log(1 + (n - c + 0.5) / (c + 0.5)) for w, c in df.items()}
-        self.k1, self.b = k1, b
-
-    def top(self, q, k=30):
-        qs = stems(q)
-        sc = []
-        for i, t in enumerate(self.tf):
-            s = 0.0
-            for w in qs:
-                f = t.get(w, 0)
-                if f:
-                    s += self.idf[w] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self.len[i] / self.avg))
-            sc.append((s, i))
-        return [i for s, i in sorted(sc, reverse=True)[:k] if s > 0]
 
 
 def hybrid(rows, bm, col, q, vec, k=5, pool=30):
