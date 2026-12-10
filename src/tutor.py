@@ -59,7 +59,7 @@ def build_messages(question, level, excerpts, history, memory_text="", rag=True)
     messages += history[-MAX_HISTORY:]
     parts = []
     if memory_text:
-        parts.append("Was du über den Lernenden weißt (nur Hinweise; wenn das Textbuch etwas anderes sagt, gilt das Textbuch):\n" + memory_text)
+        parts.append("Was du über den Lernenden weißt (nur Hinweise; sprich sie nicht an, benutze sie still, wenn sie zur Frage passen; wenn das Textbuch etwas anderes sagt, gilt das Textbuch):\n" + memory_text)
     if excerpts:
         blocks = [f"[{h['book']}, Seite {h['page']}]\n{h['text']}" for h in excerpts]
         parts.append("Textbuch-Auszüge:\n\n" + "\n\n".join(blocks))

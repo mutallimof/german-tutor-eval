@@ -121,3 +121,11 @@ def test_fact_from_session_1_reaches_the_prompt_in_session_2(tmp_path):
     assert "Verwechselt Dativ und Akkusativ nach in" in user
     assert "gilt das Textbuch" in user                   # textbook wins over memory
     assert t["memory"] is True and fact["text"] in t["memory_text"]
+
+
+def test_extraction_reads_only_the_learner_not_the_tutor():
+    hist = [{"role": "user", "content": "Ich gehe in der Schule."},
+            {"role": "assistant", "content": "Du möchtest dich für Bewerbungen verbessern."}]
+    text = M.transcript(hist)
+    assert "Ich gehe in der Schule." in text
+    assert "Bewerbungen" not in text and "Tutor" not in text

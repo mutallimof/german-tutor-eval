@@ -28,11 +28,14 @@ MAX_FACTS = 5            # facts taken from one session
 MIN_CHARS, MAX_CHARS = 8, 160
 RECALL_CHARS = 700       # about 200 tokens of memory text in the prompt
 
-EXTRACT_SYSTEM = """Du liest ein Gespräch zwischen einem Lernenden und einem Deutschlehrer.
+EXTRACT_SYSTEM = """Du liest, was ein Lernender in einem Gespräch mit einem Deutschlehrer geschrieben hat.
 Schreibe höchstens 5 kurze Fakten über den LERNENDEN auf, die später beim Lernen helfen.
 Arten: mistake (ein Fehler oder eine Schwäche, die der Lernende selbst gezeigt hat),
-goal (ein Lernziel, zum Beispiel eine Prüfung) und preference (eine Vorliebe, zum Beispiel Erklärungen auf Englisch).
-Nur Fakten, die der Lernende selbst gezeigt oder gesagt hat. Fehler des Tutors zählen nicht. Keine allgemeinen Grammatikregeln.
+goal (ein Lernziel des Lernenden) und preference (eine Vorliebe des Lernenden beim Lernen).
+Nur Fakten, die der Lernende selbst gezeigt oder gesagt hat. Keine allgemeinen Grammatikregeln.
+Erfinde nichts: schreibe eine Vorliebe nur auf, wenn der Lernende sie in diesem Gespräch ausdrücklich nennt.
+Alltagsereignisse (was der Lernende gestern gemacht hat) sind keine Fakten.
+Falsche Sätze des Lernenden gehören unter mistake: nenne das grammatische Thema.
 Jeder Fakt ist ein kurzer Satz auf Deutsch mit höchstens 15 Wörtern.
 Gibt es nichts Passendes, gib eine leere Liste zurück."""
 
@@ -61,11 +64,9 @@ def now():
 
 # ---------- extract ----------
 def transcript(history, max_messages=12, max_chars=400):
-    lines = []
-    for m in history[-max_messages:]:
-        who = "Lernender" if m["role"] == "user" else "Tutor"
-        lines.append(f"{who}: {m['content'][:max_chars]}")
-    return "\n".join(lines)
+    """Only what the learner wrote. Tutor answers are left out: they repeat the notes and cause a feedback loop."""
+    mine = [m for m in history if m["role"] == "user"][-max_messages:]
+    return "\n".join(f"Lernender: {m['content'][:max_chars]}" for m in mine)
 
 
 def validate_facts(raw):
@@ -186,7 +187,14 @@ if __name__ == "__main__":
     ap.add_argument("--learner", default="default")
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--forget", help="a number from --show, or 'all'")
+    ap.add_argument("--sim", nargs=2, metavar=("TEXT1", "TEXT2"), help="print the bge-m3 similarity of two texts")
     a = ap.parse_args()
+    if a.sim:
+        import numpy as np
+        u, v = (np.array(x) for x in embed(list(a.sim)))
+        print(f"similarity {float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v))):.3f}  (dedupe threshold is "
+              f"{CFG.get('memory_dedupe', 0.9)})")
+        raise SystemExit
     if a.forget:
         print(f"deleted {forget(a.forget, a.learner)} fact(s)")
     rows = list_facts(a.learner)
