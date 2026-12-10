@@ -24,13 +24,14 @@ MAX_HISTORY = 6          # last 6 messages are kept (3 exchanges)
 
 SYSTEM_BASE = """Du bist ein geduldiger Deutschlehrer für Lernende auf dem Niveau {level} (GER).
 Antworte auf Deutsch, in kurzen, einfachen Sätzen, die zum Niveau {level} passen. Höchstens 8 Sätze.
-Beginne sofort mit der Antwort. Keine Begrüßung und keine Vorstellung.
+Beginne sofort mit der Antwort. Keine Begrüßung, kein "Okay", keine Vorstellung.
 Schreibt der Lernende auf Englisch oder bittet er um eine Erklärung auf Englisch, antworte auf Englisch.
 Gib ein kurzes Beispiel und, wenn es passt, eine kleine Übungsfrage.
 Korrigiere Fehler des Lernenden freundlich und zeige zuerst den richtigen Satz."""
 
 # The only difference between conditions C0 and C1: what the prompt says about the textbook.
-SYSTEM_RAG = """Benutze die Textbuch-Auszüge, wenn sie zur Frage passen.
+SYSTEM_RAG = """Benutze die Textbuch-Auszüge, wenn sie zur Frage passen. Sie sind Seiten aus Lehrbüchern, nicht die Arbeit des Lernenden.
+Kopiere keine Aufgaben aus den Auszügen. Schreibe eine eigene kleine Übungsfrage.
 Schreibe keine Seitenzahlen in die Antwort, die Quellen werden automatisch angezeigt.
 Wenn die Auszüge die Frage nicht beantworten, sage das in einem Satz und antworte nur, wenn du dir sicher bist. Erfinde nichts."""
 
@@ -40,6 +41,16 @@ Wenn du etwas nicht sicher weißt, sage das. Erfinde nichts."""
 
 def system_prompt(level, rag=True):
     return SYSTEM_BASE.format(level=level) + "\n" + (SYSTEM_RAG if rag else SYSTEM_NO_RAG)
+
+
+ENGLISH_HINTS = {"the", "is", "what", "how", "why", "when", "explain", "difference", "between", "in", "english",
+                 "does", "mean", "use", "can", "you", "me", "please", "of", "and", "to", "a", "an"}
+
+
+def is_english(text):
+    """True if the question looks English (at least 3 English function words and no umlauts)."""
+    words = re.findall(r"[a-zäöüß]+", text.lower())
+    return sum(w in ENGLISH_HINTS for w in words) >= 3 and not re.search(r"[äöüß]", text.lower())
 
 
 def build_messages(question, level, excerpts, history, memory_text="", rag=True):
@@ -52,7 +63,7 @@ def build_messages(question, level, excerpts, history, memory_text="", rag=True)
     if excerpts:
         blocks = [f"[{h['book']}, Seite {h['page']}]\n{h['text']}" for h in excerpts]
         parts.append("Textbuch-Auszüge:\n\n" + "\n\n".join(blocks))
-    parts.append("Frage des Lernenden: " + question)
+    parts.append("Frage des Lernenden: " + question + ("\n(Please answer in English.)" if is_english(question) else ""))
     messages.append({"role": "user", "content": "\n\n".join(parts)})
     return messages
 

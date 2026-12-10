@@ -80,3 +80,17 @@ def test_answer_length_is_capped():
     c = FakeChat()
     tutor.ask("Hallo", "gemma3:4b", "A1", use_rag=False, chat_fn=c)
     assert c.calls[0]["options"]["num_predict"] == 500
+
+
+def test_english_question_gets_english_hint_german_does_not():
+    assert tutor.is_english('Explain the difference between "dem" and "den" in English.')
+    assert not tutor.is_english("Was ist der Unterschied zwischen wenn und als?")
+    assert not tutor.is_english('Was heißt "Feierabend" auf Englisch?')
+    c = FakeChat()
+    tutor.ask('Explain the difference between "dem" and "den" in English.', "gemma3:4b", "A2",
+              use_rag=False, chat_fn=c)
+    assert "answer in English" in c.calls[0]["messages"][-1]["content"]
+
+
+def test_rag_prompt_forbids_copying_exercises():
+    assert "Kopiere keine Aufgaben" in tutor.system_prompt("A2", rag=True)
