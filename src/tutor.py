@@ -3,7 +3,7 @@
 Run from the project root, with Ollama running:
     python src/tutor.py --model gemma3:4b --level B1
     python src/tutor.py --model qwen3:4b --level A2 --no-rag      # model alone (condition C0)
-    python src/tutor.py --model gemma3:4b --level B1 --memory     # retrieval + memory (C2, Day 6)
+    python src/tutor.py --model gemma3:4b --level B1 --memory     # retrieval + memory (C2)
 
 In the chat:  /reset forgets the conversation,  /quit leaves.
 
@@ -59,7 +59,7 @@ def build_messages(question, level, excerpts, history, memory_text="", rag=True)
     messages += history[-MAX_HISTORY:]
     parts = []
     if memory_text:
-        parts.append("Was du über den Lernenden weißt:\n" + memory_text)
+        parts.append("Was du über den Lernenden weißt (nur Hinweise; wenn das Textbuch etwas anderes sagt, gilt das Textbuch):\n" + memory_text)
     if excerpts:
         blocks = [f"[{h['book']}, Seite {h['page']}]\n{h['text']}" for h in excerpts]
         parts.append("Textbuch-Auszüge:\n\n" + "\n\n".join(blocks))
@@ -100,7 +100,7 @@ def ask(question, model, level, use_rag=True, history=None, memory_text="",
     resp = chat_fn(**kwargs)
     answer = clean_answer(resp["message"]["content"])
     return {"question": question, "answer": answer, "model": model, "level": level,
-            "rag": use_rag, "memory": bool(memory_text),
+            "rag": use_rag, "memory": bool(memory_text), "memory_text": memory_text,
             "sources": [{"book": h["book"], "page": h["page"], "score": h["score"]} for h in excerpts],
             "seconds": round(time.time() - t0, 1)}
 
@@ -112,17 +112,29 @@ def log_turn(turn, mode):
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+def save_session(history, model, learner):
+    """End of a session in memory mode: extract facts and store them."""
+    if not history:
+        return
+    import memory as M
+    print("(Ich speichere Notizen über dich …)")
+    for action, text in M.end_session(history, model, learner):
+        print(f"  {'neu' if action == 'new' else 'bekannt'}: {text}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=CFG["chat_models"][0])
     ap.add_argument("--level", default="B1", choices=["A1", "A2", "B1", "B2", "C1"])
     ap.add_argument("--no-rag", action="store_true", help="model alone, no textbook retrieval")
-    ap.add_argument("--memory", action="store_true", help="add learner memory (needs memory.py, Day 6)")
+    ap.add_argument("--memory", action="store_true", help="retrieval plus learner memory (C2)")
+    ap.add_argument("--learner", default="default", help="name of the learner whose memory is used")
     a = ap.parse_args()
-    if a.memory:
-        raise SystemExit("--memory needs src/memory.py, which is written on Day 6.")
-    mode = "C0" if a.no_rag else "C1"
-    print(f"German tutor | model {a.model} | level {a.level} | mode {mode}. /reset, /quit")
+    if a.memory and a.no_rag:
+        raise SystemExit("--memory builds on retrieval (C2 = C1 + memory). Remove --no-rag.")
+    mode = "C0" if a.no_rag else ("C2" if a.memory else "C1")
+    print(f"German tutor | model {a.model} | level {a.level} | mode {mode}. /reset, /quit"
+          + (", /memory, /forget N|all" if a.memory else ""))
     history = []
     while True:
         try:
@@ -134,16 +146,38 @@ def main():
         if q == "/quit":
             break
         if q == "/reset":
+            if a.memory:
+                save_session(history, a.model, a.learner)
             history = []
             print("(Gespräch zurückgesetzt)")
             continue
-        turn = ask(q, a.model, a.level, use_rag=not a.no_rag, history=history)
+        if a.memory and q == "/memory":
+            import memory as M
+            rows = M.list_facts(a.learner)
+            print(f"({len(rows)} Notizen)")
+            for n, r in enumerate(rows, 1):
+                print(f"{n:>2}. [{r['type']}] {r['text']} (x{r['count']})")
+            continue
+        if a.memory and q.startswith("/forget"):
+            import memory as M
+            arg = q.split(maxsplit=1)[1] if " " in q else ""
+            print(f"({M.forget(arg, a.learner) if arg else 0} gelöscht)  Benutze: /forget N  oder  /forget all")
+            continue
+        memory_text = ""
+        if a.memory:
+            import memory as M
+            memory_text = M.format_memory(M.recall(q, learner=a.learner))
+        turn = ask(q, a.model, a.level, use_rag=not a.no_rag, history=history, memory_text=memory_text)
         print(f"\nTutor: {turn['answer']}")
+        if memory_text:
+            print("\n  Notizen benutzt:\n  " + memory_text.replace("\n", "\n  "))
         if turn["sources"]:
             print("\n  Quellen: " + "; ".join(f"{s['book']} S.{s['page']}" for s in turn["sources"]))
         print(f"  ({turn['seconds']} s)")
         history += [{"role": "user", "content": q}, {"role": "assistant", "content": turn["answer"]}]
         log_turn(turn, mode)
+    if a.memory:
+        save_session(history, a.model, a.learner)
 
 
 if __name__ == "__main__":
