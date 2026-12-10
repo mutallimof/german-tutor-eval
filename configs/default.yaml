@@ -7,3 +7,7 @@ embed_model: bge-m3
 chat_models: [gemma3:4b, qwen3:4b]
 temperature: 0         # 0 = same answer every time (reproducible)
 seed: 42
+
+# learner memory
+memory_dedupe: 0.85   # facts at least this similar (bge-m3 cosine) are merged; measured on 3 pairs, recheck on dev
+memory_k: 3           # facts added to the prompt
