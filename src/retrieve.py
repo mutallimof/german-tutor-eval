@@ -36,10 +36,21 @@ def _keyword_index(col, path, where):
     return _BM25[key]
 
 
-def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=None):
-    """mode "hybrid" (default) fuses embedding hits with BM25 keyword hits; "dense" uses embeddings only."""
+def apply_policy(hits, k, exercises="keep"):
+    """exercises: "keep" = as ranked, "last" = explanation chunks first, "drop" = leave exercise chunks out."""
+    if exercises == "drop":
+        hits = [h for h in hits if h["ctype"] != "exercise"]
+    elif exercises == "last":
+        hits = [h for h in hits if h["ctype"] != "exercise"] + [h for h in hits if h["ctype"] == "exercise"]
+    return hits[:k]
+
+
+def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=None, exercises="keep"):
+    """mode "hybrid" (default) fuses embedding hits with BM25 keyword hits; "dense" uses embeddings only.
+    exercises: see apply_policy (needs the ctype field of the structure-based index)."""
     k = k or int(CFG["top_k"])
     mode = mode or CFG.get("retrieval", "hybrid")
+    pool = k if exercises == "keep" else max(k, 30)
     col = get_collection(path)
     where = {"level": {"$in": levels_up_to(level)}} if level else None
     vec = embed_fn([query])
@@ -49,19 +60,20 @@ def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=Non
         sparse = [ids[i] for i in bm.top(query, 30)]
         pos = {cid: i for i, cid in enumerate(ids)}
         hits = []
-        for cid, sc in fuse(dense["ids"][0], sparse)[:k]:
+        for cid, sc in fuse(dense["ids"][0], sparse)[:pool]:
             i = pos[cid]
             m = metas[i]
             hits.append({"text": docs[i], "book": m["book"], "level": m["level"], "kind": m["kind"],
-                         "page": m["page"], "score": round(sc, 4)})   # fused rank score, not a similarity
-        return hits
-    res = col.query(query_embeddings=vec, n_results=k, where=where)
+                         "page": m["page"], "ctype": m.get("ctype", ""),
+                         "score": round(sc, 4)})   # fused rank score, not a similarity
+        return apply_policy(hits, k, exercises)
+    res = col.query(query_embeddings=vec, n_results=pool, where=where)
     hits = []
     for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
         hits.append({"text": doc, "book": meta["book"], "level": meta["level"],
-                     "kind": meta["kind"], "page": meta["page"],
+                     "kind": meta["kind"], "page": meta["page"], "ctype": meta.get("ctype", ""),
                      "score": round(1 - dist, 4)})      # cosine similarity, higher is better
-    return hits
+    return apply_policy(hits, k, exercises)
 
 
 if __name__ == "__main__":

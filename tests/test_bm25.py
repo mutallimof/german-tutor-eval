@@ -30,3 +30,12 @@ def test_bm25_returns_nothing_without_a_match():
 def test_fuse_puts_ids_found_by_both_lists_first():
     order = [cid for cid, _ in fuse(["a", "b", "c"], ["c", "d", "a"])]
     assert order[0] == "a" and set(order) == {"a", "b", "c", "d"}
+
+
+def test_exercise_policy_last_and_drop():
+    from retrieve import apply_policy
+    hits = [{"ctype": "exercise", "page": 1}, {"ctype": "explanation", "page": 2}, {"ctype": "text", "page": 3},
+            {"ctype": "exercise", "page": 4}]
+    assert [h["page"] for h in apply_policy(hits, 3, "keep")] == [1, 2, 3]
+    assert [h["page"] for h in apply_policy(hits, 4, "last")] == [2, 3, 1, 4]
+    assert [h["page"] for h in apply_policy(hits, 4, "drop")] == [2, 3]
