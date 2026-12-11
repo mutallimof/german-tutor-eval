@@ -31,6 +31,7 @@ BOOK_OF = {"A2": "begegnungen_a2_kursarbeitsbuch", "B1": "begegnungen_b1_kursarb
 LEARNER_OF = {"A2": "L1", "B1": "L2"}      # simulated learner used for C2 at each level
 INSTRUCTION = ("Ergänze die Lücke (___). Beginne deine Antwort mit \"Antwort:\" und dem fehlenden Wort oder den "
                "fehlenden Wörtern. Danach eine kurze Erklärung.\n\n")
+RUN_TAG = ""             # set by --prompt v2 so the tuning runs do not overwrite the baseline runs
 MAX_TOKENS = 200          # enough for an answer plus a short explanation; keeps the laptop runs shorter
 
 
@@ -165,7 +166,7 @@ def run_condition(items, cond, model, limit=0):
         import memory as M
         seed_memory()
     RUNS.mkdir(parents=True, exist_ok=True)
-    path = RUNS / f"{cond}_{model.replace(':', '-')}.jsonl"
+    path = RUNS / f"{cond}{RUN_TAG}_{model.replace(':', '-')}.jsonl"
     done = {json.loads(l)["id"] for l in open(path, encoding="utf-8")} if path.exists() else set()
     todo = [i for i in items if i["id"] not in done][: limit or None]
     print(f"{cond} {model}: {len(done)} done, {len(todo)} to run")
@@ -190,7 +191,7 @@ def rescore(items, conds, model):
     """Recompute 'correct' for saved answers with the current scoring rules (no model calls)."""
     by_id = {i["id"]: i for i in items}
     for c in conds:
-        p = RUNS / f"{c}_{model.replace(':', '-')}.jsonl"
+        p = RUNS / f"{c}{RUN_TAG}_{model.replace(':', '-')}.jsonl"
         if not p.exists():
             continue
         rows = [json.loads(l) for l in open(p, encoding="utf-8")]
@@ -207,7 +208,7 @@ def rescore(items, conds, model):
 
 
 def load_run(cond, model):
-    p = RUNS / f"{cond}_{model.replace(':', '-')}.jsonl"
+    p = RUNS / f"{cond}{RUN_TAG}_{model.replace(':', '-')}.jsonl"
     return {r["id"]: r for r in map(json.loads, open(p, encoding="utf-8"))} if p.exists() else {}
 
 
@@ -243,10 +244,16 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--retrieval-only", action="store_true")
     ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--prompt", default="v1", choices=["v1", "v2"], help="RAG system prompt variant (dev tuning)")
     ap.add_argument("--rescore", action="store_true", help="re-score saved answers with the current rules")
     a = ap.parse_args()
     if a.split == "test":
         print("TEST split: run it once, only after the settings are frozen (Day 10).")
+    global RUN_TAG
+    if a.prompt != "v1":
+        import tutor
+        tutor.CFG["rag_prompt"] = a.prompt
+        RUN_TAG = "-" + a.prompt
     items = load_items(a.split)
     conds = a.conds.split(",")
     if a.retrieval_only:

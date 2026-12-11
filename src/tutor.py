@@ -35,12 +35,19 @@ Kopiere keine Aufgaben aus den Auszügen. Schreibe eine eigene kleine Übungsfra
 Schreibe keine Seitenzahlen in die Antwort, die Quellen werden automatisch angezeigt.
 Wenn die Auszüge die Frage nicht beantworten, sage das in einem Satz und antworte nur, wenn du dir sicher bist. Erfinde nichts."""
 
+# Variant v2 (dev tuning): solve the task first, use excerpts only for a rule, never copy or start exercises.
+SYSTEM_RAG_V2 = """Die Textbuch-Auszüge sind Lehrbuchseiten. Sie enthalten oft Übungen mit Lücken, die NICHT zur Frage gehören.
+Löse zuerst selbst die Aufgabe des Lernenden. Benutze die Auszüge nur, wenn sie eine Regel oder Erklärung zu genau diesem Thema enthalten.
+Übernimm niemals Wörter oder Lösungen aus den Übungen in den Auszügen. Beginne keine neue Übung und schreibe keine neue Übungsfrage.
+Schreibe keine Seitenzahlen. Wenn die Auszüge nicht helfen, ignoriere sie. Erfinde nichts."""
+
 SYSTEM_NO_RAG = """Nenne keine Buchtitel und keine Seitenzahlen.
 Wenn du etwas nicht sicher weißt, sage das. Erfinde nichts."""
 
 
 def system_prompt(level, rag=True):
-    return SYSTEM_BASE.format(level=level) + "\n" + (SYSTEM_RAG if rag else SYSTEM_NO_RAG)
+    rag_text = SYSTEM_RAG_V2 if CFG.get("rag_prompt") == "v2" else SYSTEM_RAG
+    return SYSTEM_BASE.format(level=level) + "\n" + (rag_text if rag else SYSTEM_NO_RAG)
 
 
 ENGLISH_HINTS = {"the", "is", "what", "how", "why", "when", "explain", "difference", "between", "in", "english",
