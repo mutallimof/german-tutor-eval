@@ -5,7 +5,7 @@ Run from the project root, with Ollama running:
     python src/compare_chunking.py            # runs 12 questions on old and new, prints top hits
     python src/compare_chunking.py --lookup A25 --chapter 6   # find an exercise by its label
 
-New chunks go to index_v2/ (the real index/ is never touched).
+New chunks go to index/ (the old fixed-size index is kept in index_old/ for comparison).
 A keyword pass is only a rough signal: read the printed snippets and judge by eye.
 """
 import argparse
@@ -16,11 +16,10 @@ import chromadb
 
 from bm25 import BM25
 from embed_index import embed
-from retrieve import INDEX_DIR
 
 BOOK = "begegnungen_a2_kursarbeitsbuch"
 NEW = Path(f"data/processed_v2/{BOOK}_chunks.jsonl")
-NEW_DIR = "index_v2"
+NEW_DIR = "index"   # the new chunks are now the real index; the old one is in index_old/
 
 QUESTIONS = [
     ("Wie benutzt man Wechselpräpositionen?", "Wechsel"),
@@ -47,13 +46,21 @@ def load_new():
     return [json.loads(l) for l in open(NEW, encoding="utf-8") if l.strip()]
 
 
+def load_all():
+    """Every extracted file in data/processed_v2 (all books that are done)."""
+    rows = []
+    for f in sorted(NEW.parent.glob("*_chunks.jsonl")):
+        rows += [json.loads(l) for l in open(f, encoding="utf-8") if l.strip()]
+    return rows
+
+
 def embed_new(rebuild=False):
     if rebuild:
         try:
             chromadb.PersistentClient(path=NEW_DIR).delete_collection("german")
         except Exception:
             pass
-    col, rows = new_collection(), load_new()
+    col, rows = new_collection(), load_all()
     have = set(col.get(ids=[r["chunk_id"] for r in rows])["ids"])
     todo = [r for r in rows if r["chunk_id"] not in have]
     print(f"{len(have)} already embedded, {len(todo)} to go")
@@ -107,7 +114,7 @@ def show(tag, hits, kw):
 
 
 def compare():
-    old = chromadb.PersistentClient(path=INDEX_DIR).get_collection("german")
+    old = chromadb.PersistentClient(path="index_old").get_collection("german")
     new = new_collection()
     rows = load_new()
     bm = BM25([r["text"] for r in rows])

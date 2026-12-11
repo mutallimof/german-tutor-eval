@@ -245,7 +245,7 @@ def main():
                     dropped += 1
                     continue
                 recs.append({"chunk_id": f"{pdf.stem}_p{p:04d}_{n}", "book": pdf.stem, "level": level,
-                             "kind": "book", "page": p, "chapter": chapter, "labels": ch["labels"],
+                             "kind": "book" if "books" in pdf.parts else "extra", "page": p, "chapter": chapter, "labels": ch["labels"],
                              "ctype": ctype_of(ch), "text": ch["text"]})
         print(f"  pages up to {batch[-1]} done, {len(recs)} chunks so far", flush=True)
 

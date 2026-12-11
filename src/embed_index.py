@@ -61,7 +61,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--legacy", action="store_true", help="old fixed-size chunks (replaced by the structure-based index)")
     a = ap.parse_args()
+    if not a.legacy:
+        raise SystemExit("The index is now built from data/processed_v2 with: python src/compare_chunking.py --embed\n"
+                         "This old script would mix the old fixed-size chunks into it. Use --legacy only on purpose.")
     if a.rebuild and Path(INDEX_DIR).exists():
         shutil.rmtree(INDEX_DIR)
     build_index(limit=a.limit)
