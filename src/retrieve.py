@@ -45,11 +45,12 @@ def apply_policy(hits, k, exercises="keep"):
     return hits[:k]
 
 
-def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=None, exercises="keep"):
+def retrieve(query, k=None, level=None, path=INDEX_DIR, embed_fn=embed, mode=None, exercises=None):
     """mode "hybrid" (default) fuses embedding hits with BM25 keyword hits; "dense" uses embeddings only.
     exercises: see apply_policy (needs the ctype field of the structure-based index)."""
     k = k or int(CFG["top_k"])
     mode = mode or CFG.get("retrieval", "hybrid")
+    exercises = exercises or CFG.get("exercises", "keep")   # keep | last (explanations first) | drop
     pool = k if exercises == "keep" else max(k, 30)
     col = get_collection(path)
     where = {"level": {"$in": levels_up_to(level)}} if level else None

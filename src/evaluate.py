@@ -62,6 +62,14 @@ def is_correct(item, answer_text):
     golds = {norm(item["answer"])} | {norm(a) for a in item.get("alt_answers", [])}
     if norm(first) in golds:
         return True
+    stem = re.search(r"(\w+)___", item["question"])        # ending gap such as "Patient___": the whole word counts too
+    if stem and norm(first) in {norm(stem.group(1)) + g for g in golds}:
+        return True
+    nf = norm(first)
+    for g in golds:                                          # a span of the filled sentence that contains the gold word
+        filled = norm(item["question"].replace("___", g))
+        if not stem and nf and nf != g and nf in filled and re.search(r"(?<!\w)" + re.escape(g) + r"(?!\w)", nf):
+            return True
     m = ANTWORT.search(answer_text)
     first_line = m.group(1).strip() if m else next((l.strip() for l in answer_text.splitlines() if l.strip()), "")
     for g in golds:
@@ -115,6 +123,23 @@ def rewrite_cached(item, model):
     return cache[item["id"]]
 
 
+_ROUTES = {}
+
+
+def route_cached(item, model):
+    """Topic names chosen from the closed list (topic_router.py); saved to disk so a re-run never asks twice."""
+    path = RUNS / f"routes{RUN_TAG}_{model.replace(':', '-')}.json"
+    if model not in _ROUTES:
+        _ROUTES[model] = json.load(open(path, encoding="utf-8")) if path.exists() else {}
+    cache = _ROUTES[model]
+    if item["id"] not in cache:
+        from topic_router import route
+        cache[item["id"]] = route(item["question"].replace("___", "…"), model)
+        RUNS.mkdir(parents=True, exist_ok=True)
+        json.dump(cache, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    return cache[item["id"]]
+
+
 def query_for(item, style, model=None):
     """Retrieval query. stem = the gap sentence alone (what a learner pastes); both = topic name + stem (ORACLE:
     the topic comes from the item, so it shows what retrieval could give if the query were good)."""
@@ -122,6 +147,14 @@ def query_for(item, style, model=None):
     if style == "rewrite":
         topic = rewrite_cached(item, model)
         return f"{topic}. {stem}" if topic else stem
+    if style == "routed_emb":
+        from embed_index import embed
+        from topic_router import route_embed
+        names = route_embed(stem, embed)
+        return f"{' '.join(names)}. {stem}"
+    if style == "routed":
+        names = route_cached(item, model)
+        return f"{' '.join(names)}. {stem}" if names else stem
     return {"stem": stem, "topic": item["topic"], "both": f"{item['topic']}. {stem}"}[style]
 
 
@@ -131,12 +164,14 @@ def load_items(split):
     return [r for r in rows if split == "all" or r["split"] == split]
 
 
-def retrieval_only(items, model=None):
+def retrieval_only(items, model=None, styles=None):
     from retrieve import retrieve
     scored = [i for i in items if i.get("explain_pages")]
     print(f"{len(scored)} of {len(items)} items have explanation pages (the rest are left out of hit@k)")
-    for style in ("stem", "rewrite", "both", "topic"):
+    for style in (styles or ("stem", "rewrite", "routed", "routed_emb", "both", "topic")):
         tag = {"stem": "query = gap sentence", "rewrite": f"query = model's topic words + gap sentence ({model})",
+               "routed": f"query = topic chosen from a closed list + gap sentence ({model})",
+               "routed_emb": "query = nearest topics by embedding (no chat model) + gap sentence",
                "both": "query = topic + gap sentence (ORACLE)", "topic": "query = topic name only (ORACLE)"}[style]
         print(f"\n{tag}")
         for mode, ex in (("dense", "keep"), ("hybrid", "keep"), ("hybrid", "last")):
@@ -162,7 +197,7 @@ def run_condition(items, cond, model, limit=0):
     import tutor
     from retrieve import retrieve
     tutor.CFG["max_tokens"] = MAX_TOKENS
-    if cond in ("C2", "C2R"):
+    if cond in ("C2", "C2R", "C2G", "C2E"):
         import memory as M
         seed_memory()
     RUNS.mkdir(parents=True, exist_ok=True)
@@ -174,12 +209,12 @@ def run_condition(items, cond, model, limit=0):
         for n, it in enumerate(todo, 1):
             stem = it["question"]
             mem = ""
-            if cond in ("C2", "C2R"):
+            if cond in ("C2", "C2R", "C2G", "C2E"):
                 mem = M.format_memory(M.recall(stem, learner=LEARNER_OF[it["level"]], path=MEM_EVAL))
-            style = {"C1T": "both", "C1R": "rewrite", "C2R": "rewrite"}.get(cond, "stem")   # C1T = oracle (diagnostic)
+            style = {"C1T": "both", "C1R": "rewrite", "C2R": "rewrite", "C1G": "routed", "C2G": "routed", "C1E": "routed_emb", "C2E": "routed_emb"}.get(cond, "stem")   # C1T = oracle (diagnostic)
             t = tutor.ask(INSTRUCTION + stem, model, it["level"], use_rag=cond != "C0", memory_text=mem,
                           retrieve_fn=lambda q, k, level, it=it, st=style: retrieve(query_for(it, st, model), k=k, level=level))
-            rec = {"id": it["id"], "cond": cond, "model": model, "answer": t["answer"], "sources": t["sources"],
+            rec = {"id": it["id"], "cond": cond, "model": model, "answer": t["answer"], "sources": t["sources"], "excerpts": t.get("excerpts", []),
                    "seconds": t["seconds"], "correct": is_correct(it, t["answer"])}
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
@@ -220,7 +255,7 @@ def summary(items, conds, model):
         if got:
             m, lo, hi = bootstrap_ci([int(x) for x in got])
             print(f"  {c}: {sum(got)}/{len(got)} correct  {m:.2f}  (95% CI {lo:.2f}-{hi:.2f})")
-    for a, b in (("C0", "C1"), ("C0", "C1R"), ("C1", "C1R"), ("C1R", "C2R"), ("C1", "C2"), ("C0", "C2"), ("C1", "C1T")):
+    for a, b in (("C0", "C1"), ("C0", "C1R"), ("C1", "C1R"), ("C1R", "C2R"), ("C1", "C2"), ("C0", "C2"), ("C1", "C1T"), ("C1", "C1G"), ("C0", "C1G"), ("C1", "C1E"), ("C0", "C1E"), ("C1E", "C1G"), ("C1G", "C2G"), ("C0", "C2G")):
         if a in runs and b in runs:
             d = [int(runs[b][i["id"]]["correct"]) - int(runs[a][i["id"]]["correct"])
                  for i in items if i["id"] in runs[a] and i["id"] in runs[b]]
@@ -243,6 +278,7 @@ def main():
     ap.add_argument("--model", default="gemma3:4b")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--retrieval-only", action="store_true")
+    ap.add_argument("--styles", default="", help="with --retrieval-only: comma list of stem,rewrite,routed,both,topic")
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--prompt", default="v1", choices=["v1", "v2"], help="RAG system prompt variant (dev tuning)")
     ap.add_argument("--rescore", action="store_true", help="re-score saved answers with the current rules")
@@ -257,7 +293,7 @@ def main():
     items = load_items(a.split)
     conds = a.conds.split(",")
     if a.retrieval_only:
-        return retrieval_only(items, a.model)
+        return retrieval_only(items, a.model, a.styles.split(",") if a.styles else None)
     if a.rescore:
         rescore(items, conds, a.model)
         a.summary = True

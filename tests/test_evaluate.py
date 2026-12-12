@@ -48,3 +48,17 @@ def test_antwort_line_is_found_anywhere_in_the_answer():
     assert is_correct(ITEM, "Okay, hier die Lösung.\nAntwort: wäre\nKonjunktiv II.")
     assert extract_answer("Hallo\n**Antwort:** wäre") == "wäre"
     assert not is_correct(ITEM, "Antwort: würde\nKonjunktiv II")
+
+
+def test_ending_gap_accepts_the_whole_word():
+    item = {"question": "Der Arzt kümmert sich um den Patient___.", "answer": "en"}
+    assert is_correct(item, "Antwort: Patienten.\n\nErklärung: ...")
+    assert is_correct(item, "Antwort: en")
+    assert not is_correct(item, "Antwort: Patient")
+
+
+def test_answer_may_repeat_words_of_the_sentence_around_the_gap():
+    item = {"question": "Ach, wenn der Diamantring doch billiger ___!", "answer": "wäre"}
+    assert is_correct(item, "Antwort: billiger wäre!\n\nErklärung: ...")
+    assert not is_correct(item, "Antwort: billiger\n\nErklärung: ...")
+    assert not is_correct(item, "Antwort: Ring wäre\n\nErklärung: ...")

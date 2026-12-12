@@ -10,13 +10,14 @@ Writes  index/                           (private, git-ignored)
 """
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
 import yaml
 
 CFG = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
-INDEX_DIR = "index"
+INDEX_DIR = os.environ.get("GT_INDEX", "index")   # GT_INDEX=index_open selects the public (open books only) index
 COLLECTION = "german"
 BATCH = 16
 

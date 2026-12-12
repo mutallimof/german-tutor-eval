@@ -109,6 +109,7 @@ def ask(question, model, level, use_rag=True, history=None, memory_text="",
     return {"question": question, "answer": answer, "model": model, "level": level,
             "rag": use_rag, "memory": bool(memory_text), "memory_text": memory_text,
             "sources": [{"book": h["book"], "page": h["page"], "score": h["score"]} for h in excerpts],
+            "excerpts": [h["text"] for h in excerpts],     # kept for the faithfulness check (private runs only)
             "seconds": round(time.time() - t0, 1)}
 
 
